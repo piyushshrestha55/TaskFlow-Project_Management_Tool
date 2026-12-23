@@ -106,7 +106,7 @@ const updateTask = async (req, res) => {
 };
 
 //delete a task
-export const deleteTask = async (req, res) => {
+const deleteTask = async (req, res) => {
   try {
     const userId = req.user.id;
     const { taskId } = req.params;

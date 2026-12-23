@@ -23,5 +23,4 @@ router.delete("/:taskId", isManager, deleteTask);
 router.patch("/:taskId", updateTask);
 
 router.delete("/:taskId", authenticate, isManager, deleteTask);
-t;
 export default router;
