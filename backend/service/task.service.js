@@ -1,6 +1,15 @@
 import Task from "../model/Task.js";
 import { getUserProjects } from "./project.service.js";
 
+import {
+  validateTaskTitle,
+  validateTaskStatus,
+  validateTaskPriority,
+  validateDueDate,
+  validateObjectId,
+  validateAssigneeId
+} from "../validator/task.validator.js";
+
 const getUserProjectIds = async (userId) => {
   const projects = await getUserProjects(userId);
   return projects.map((project) => project._id);
@@ -68,17 +77,33 @@ export const getMyTaskCount = async (userId) => {
 // Create a task inside a project
 export const createProjectTask = async (userId, projectId, taskData) => {
   await checkProjectAccess(userId, projectId);
-  const { title, description, assigneeId, status, priority, dueDate } =
-    taskData;
+  const {
+    title,
+    description = "",
+    assigneeId = null,
+    status = "todo",
+    priority = "medium",
+    dueDate = null
+  } = taskData;
+
+  const validatedTitle = validateTaskTitle(title);
+  validateTaskStatus(status);
+  validateTaskPriority(priority);
+
+  const validatedAssigneeId = validateAssigneeId(assigneeId);
+
+  if (validatedAssigneeId) {
+    await validateAssignee(projectId, validatedAssigneeId);
+  }
 
   const task = await Task.create({
-    title,
+    title: validatedTitle,
     description,
     projectId,
-    assigneeId: assigneeId || null,
-    status: status || "todo",
-    priority: priority || "medium",
-    dueDate: dueDate || null
+    assigneeId: validatedAssigneeId,
+    status,
+    priority,
+    dueDate: validateDueDate(dueDate)
   });
 
   return await Task.findById(task._id).populate("assigneeId", "name email");
@@ -86,11 +111,8 @@ export const createProjectTask = async (userId, projectId, taskData) => {
 
 //update the task description
 export const updateProjectTask = async (taskId, taskData, userId) => {
+  validateObjectId(taskId, "task ID");
   const task = await Task.findById(taskId);
-
-  const TASK_STATUSES = ["todo", "in_progress", "review", "done"];
-
-  const TASK_PRIORITIES = ["low", "medium", "high", "urgent"];
   if (!task) {
     throw new Error("Task not found.");
   }
@@ -98,50 +120,51 @@ export const updateProjectTask = async (taskId, taskData, userId) => {
   //checking whether the user has the access to the Task Project
   await checkProjectAccess(userId, task.projectId);
 
-  if (
-    taskData.status !== undefined &&
-    !TASK_STATUSES.includes(taskData.status)
-  ) {
-    throw new Error("Invalid task status.");
+  // Validate and update title
+  if (taskData.title !== undefined) {
+    task.title = validateTaskTitle(taskData.title);
   }
 
-  if (
-    taskData.priority !== undefined &&
-    !TASK_PRIORITIES.includes(taskData.priority)
-  ) {
-    throw new Error("Invalid task priority.");
-  }
-
-  //validating the dueDate
-  if (taskData.dueDate !== undefined && taskData.dueDate !== null) {
-    const date = new Date(taskData.dueDate);
-    if (isNaN(data.getTime())) {
-      throw new Error("Invalid due date.");
+  // Update description
+  if (taskData.description !== undefined) {
+    if (typeof taskData.description !== "string") {
+      throw new Error("Description must be a string.");
     }
 
-    taskData.dueDate = date;
+    task.description = taskData.description.trim();
   }
 
-  const allowedFields = [
-    "title",
-    "description",
-    "status",
-    "priority",
-    "assigneeId",
-    "dueDate"
-  ];
+  // Validate and update status
+  if (taskData.status !== undefined) {
+    task.status = validateTaskStatus(taskData.status);
+  }
 
-  allowedFields.forEach((field) => {
-    if (taskData[field] !== undefined) {
-      task[field] = taskData[field];
+  // Validate and update priority
+  if (taskData.priority !== undefined) {
+    task.priority = validateTaskPriority(taskData.priority);
+  }
+
+  // Validate and update assignee
+  if (taskData.assigneeId !== undefined) {
+    const assigneeId = validateAssigneeId(taskData.assigneeId);
+
+    if (assigneeId) {
+      await validateAssignee(task.projectId, assigneeId);
     }
-  });
 
+    task.assigneeId = assigneeId;
+  }
+
+  // Validate and update due date
+  if (taskData.dueDate !== undefined) {
+    task.dueDate = validateDueDate(taskData.dueDate);
+  }
+
+  // Save changes
   await task.save();
 
-  return await Task.findById(taskId)
-    .populate("assigneeId", "name email")
-    .populate("projectId", "name");
+  // Return updated task with populated information
+  return populateTask(Task.findById(taskId));
 };
 
 // Delete a task from a project

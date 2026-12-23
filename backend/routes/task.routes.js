@@ -22,5 +22,4 @@ router.delete("/:taskId", isManager, deleteTask);
 // Update task (additional assignment/ownership checks in service)
 router.patch("/:taskId", updateTask);
 
-router.delete("/:taskId", authenticate, isManager, deleteTask);
 export default router;

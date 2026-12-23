@@ -2,26 +2,25 @@ import {
   createProjectTask,
   getMyTasks,
   getProjectTasks,
-  updateProjectTask
+  getTasksByProject,
+  updateProjectTask,
+  deleteProjectTask
 } from "../../service/task.service.js";
+import { handleTaskError } from "../../utils/taskErrorHandle.js";
 
 const loadTasks = async (req, res) => {
   try {
     const userId = req.user.id; //getting the id through the jwt token
 
     //extracting all the tasks of the projects
-    const tasks = await getProjectTasks();
+    const tasks = await getProjectTasks(userId);
 
     return res.status(200).json({
       success: true,
       tasks
     });
   } catch (error) {
-    console.error("Failed to load tasks:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch tasks."
-    });
+    return handleTaskError(res, error, "Failed to fetch tasks.");
   }
 };
 
@@ -36,11 +35,7 @@ const loadTasksByProject = async (req, res) => {
       tasks
     });
   } catch (error) {
-    console.error("Failed to load project tasks:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch the project tasks."
-    });
+    return handleTaskError(res, error, "Failed to fetch tasks.");
   }
 };
 
@@ -54,11 +49,7 @@ const loadMyTasks = async (req, res) => {
       tasks
     });
   } catch (error) {
-    console.error("Failed to load my tasks:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch the your tasks."
-    });
+    return handleTaskError(res, error, "Failed to fetch your tasks.");
   }
 };
 
@@ -75,11 +66,7 @@ const createTask = async (req, res) => {
       task
     });
   } catch (error) {
-    console.error("Failed to create a task:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to create task."
-    });
+    return handleTaskError(res, error, "Failed to create task.");
   }
 };
 
@@ -97,11 +84,7 @@ const updateTask = async (req, res) => {
       task
     });
   } catch (error) {
-    console.error("Failed to update task:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to update task."
-    });
+    return handleTaskError(res, error, "Failed to update task.");
   }
 };
 
@@ -118,12 +101,7 @@ const deleteTask = async (req, res) => {
       ...result
     });
   } catch (error) {
-    console.error("Failed to delete task:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to delete task."
-    });
+    return handleTaskError(res, error, "Failed to delete task.");
   }
 };
 export {
